@@ -1,9 +1,24 @@
 import streamlit as st
 import pandas as pd
-import joblib
+from sklearn.ensemble import RandomForestClassifier
 
-model = joblib.load('churn_model.pkl')
-columns = joblib.load('model_columns.pkl')
+@st.cache_resource
+def load_and_train():
+    df = pd.read_csv('WA_Fn-UseC_-Telco-Customer-Churn.csv')
+    df.drop('customerID', axis=1, inplace=True)
+    df['TotalCharges'] = pd.to_numeric(df['TotalCharges'], errors='coerce')
+    df.dropna(inplace=True)
+    df['Churn'] = df['Churn'].map({'Yes': 1, 'No': 0})
+    
+    df_encoded = pd.get_dummies(df, drop_first=True)
+    X = df_encoded.drop('Churn', axis=1)
+    y = df_encoded['Churn']
+    
+    model = RandomForestClassifier(n_estimators=100, random_state=42)
+    model.fit(X, y)
+    return model, X.columns.tolist()
+
+model, columns = load_and_train()
 
 st.title("📊 Customer Churn Prediction App")
 st.write("Enter customer details below to predict whether they will leave or stay:")
@@ -16,7 +31,6 @@ internet_service = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No"]
 
 if st.button("Predict Churn"):
     input_data = pd.DataFrame(0, index=[0], columns=columns)
-    
     input_data['tenure'] = tenure
     input_data['MonthlyCharges'] = monthly_charges
     input_data['TotalCharges'] = total_charges
